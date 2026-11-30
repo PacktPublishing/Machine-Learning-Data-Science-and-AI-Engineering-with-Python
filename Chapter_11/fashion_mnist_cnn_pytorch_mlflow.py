@@ -14,15 +14,7 @@ import torchvision
 #----------------------------------------------#
 #      Configuration and Data loading
 #----------------------------------------------#
-# config = {
-#     "dataset": "Fashion-MNIST",
-#     "model": "FashionCNN",
-#     "batch_size": 64,
-#     "learning_rate": 0.001,
-#     "optimizer": "Adam",
-#     "epochs": 5,
-#     "dropout": 0.3
-# }
+
 config = {
     "dataset": "Fashion-MNIST",
     "model": "FashionCNN",
@@ -168,7 +160,12 @@ def train(train_loader, valid_loader, device, model):
     optimizer = optim.Adam(model.parameters(), 
                            lr=config["learning_rate"])
 
-    with mlflow.start_run(run_name="baseline_cnn"):
+    run_name = (
+        f"{config['optimizer']}_lr{config['learning_rate']}_"
+        f"bs{config['batch_size']}_dropout{config['dropout']}"
+    )
+
+    with mlflow.start_run(run_name=run_name):
 
         mlflow.log_params(config)
 
@@ -198,7 +195,15 @@ def train(train_loader, valid_loader, device, model):
             )
 
         mlflow.log_metric("best_val_accuracy", best_val_acc)
-        mlflow.pytorch.log_model(model, artifact_path="model")
+
+        # Use pickle serialization for broad PyTorch/MLflow compatibility.
+        # Move the completed model to CPU so the logged artifact is portable.
+        model = model.to("cpu").eval()
+        mlflow.pytorch.log_model(
+            model,
+            name="model",
+            serialization_format="pickle",
+        )
 
 
 def main():
